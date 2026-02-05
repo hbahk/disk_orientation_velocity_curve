@@ -9,11 +9,12 @@ from matplotlib.patches import Polygon, FancyArrowPatch
 # This section defines different rotation curve models used to simulate galaxy kinematics.
 # The rotation curve describes how rotational velocity varies with radius.
 
+
 def rotation_curve(R, Vc=150.0, Rt=2.0, s_out=0.0):
     """
     Rotation curve following Equation (1):
     V(r) = Vc * tanh(r/Rt) + s_out * r
-    
+
     Parameters:
     -----------
     R : array-like
@@ -31,15 +32,18 @@ def rotation_curve(R, Vc=150.0, Rt=2.0, s_out=0.0):
     R = np.asarray(R)
     return Vc * np.tanh(R / Rt) + s_out * R
 
+
 # Flat rotation curve: velocity plateaus at large radii
 def rc_flat(R, Vc=150.0, Rt=2.0):
     """Flat rotation curve (s_out = 0)"""
     return rotation_curve(R, Vc=Vc, Rt=Rt, s_out=0.0)
 
+
 # Rising rotation curve: velocity increases at large radii
 def rc_rising(R, Vc=150.0, Rt=2.0, s_out=6.0):
     """Rising rotation curve (s_out = 6 km/s/kpc)"""
     return rotation_curve(R, Vc=Vc, Rt=Rt, s_out=s_out)
+
 
 # Declining rotation curve: velocity decreases at large radii
 def rc_declining(R, Vc=150.0, Rt=2.0, s_out=-6.0):
@@ -54,6 +58,7 @@ def rc_declining(R, Vc=150.0, Rt=2.0, s_out=-6.0):
 # sky coordinates and disk-aligned coordinates. These are essential for projecting
 # the 3D disk kinematics onto the 2D observed sky.
 
+
 def rotate_sky_to_xpyp(x, y, PA_deg):
     """
     Sky (x east, y north) -> (x', y') where:
@@ -65,6 +70,7 @@ def rotate_sky_to_xpyp(x, y, PA_deg):
     yp = x * np.cos(PA) - y * np.sin(PA)
     return xp, yp
 
+
 def xpyp_to_sky(xp, yp, PA_deg):
     """
     Inverse of rotate_sky_to_xpyp (same formula; the transform is its own inverse).
@@ -74,6 +80,7 @@ def xpyp_to_sky(xp, yp, PA_deg):
     y = xp * np.cos(PA) - yp * np.sin(PA)
     return x, y
 
+
 def sky_to_disk_coords(x, y, PA_deg, inc_deg, tilt_sign=+1):
     """
     Apply PA rotation then deproject by inclination.
@@ -82,19 +89,22 @@ def sky_to_disk_coords(x, y, PA_deg, inc_deg, tilt_sign=+1):
     """
     # Step 1: Rotate sky coordinates to align with disk major/minor axes
     xp, yp = rotate_sky_to_xpyp(x, y, PA_deg)
-    
+
     inc = np.deg2rad(inc_deg)
-    cosi = np.clip(np.cos(inc), 1e-3, 1.0)  # Protect against division by zero at edge-on
+    cosi = np.clip(
+        np.cos(inc), 1e-3, 1.0
+    )  # Protect against division by zero at edge-on
 
     # Step 2: Deproject by inclination angle to recover intrinsic disk coordinates
     # At face-on (inc=0): yd = yp/1 = yp
     # At edge-on (inc=90): yd = yp/0 -> infinity (disk appears as a line)
     xd = xp  # Major axis unchanged by deprojection
-    yd = (yp / cosi)  # Minor axis stretched by 1/cos(inc)
+    yd = yp / cosi  # Minor axis stretched by 1/cos(inc)
 
     # tilt_sign flips which half-disk is "near" vs "far" from observer
     # Used for visualization, doesn't affect velocity calculations
     return xd, yd, xp, yp
+
 
 def vlos_map(xg, yg, PA_deg, inc_deg, vrot_func, vsys=0.0, tilt_sign=+1):
     """
@@ -103,7 +113,7 @@ def vlos_map(xg, yg, PA_deg, inc_deg, vrot_func, vsys=0.0, tilt_sign=+1):
     """
     # Step 1: Convert sky coordinates to disk coordinates
     xd, yd, xp, yp = sky_to_disk_coords(xg, yg, PA_deg, inc_deg, tilt_sign=tilt_sign)
-    
+
     # Step 2: Calculate radius and azimuthal angle in disk plane
     R = np.hypot(xd, yd)  # Distance from disk center
     cos_theta = np.zeros_like(R)  # Cosine of azimuthal angle
@@ -113,7 +123,7 @@ def vlos_map(xg, yg, PA_deg, inc_deg, vrot_func, vsys=0.0, tilt_sign=+1):
     # Step 3: Calculate the rotation velocity from the model
     inc = np.deg2rad(inc_deg)
     vrot = vrot_func(R)  # Model velocity from rotation curve
-    
+
     # Step 4: Project rotation velocity onto line-of-sight (z-direction)
     # vlos = vsys + vrot * sin(inc) * cos(theta)
     # Factor sin(inc)*cos(theta) comes from geometry:
@@ -122,14 +132,20 @@ def vlos_map(xg, yg, PA_deg, inc_deg, vrot_func, vsys=0.0, tilt_sign=+1):
     vlos = vsys + vrot * np.sin(inc) * cos_theta
     return vlos, R, xp, yp
 
-def vlos_along_horizontal_slit(x, y0, PA_deg, inc_deg, vrot_func, vsys=0.0, tilt_sign=+1):
+
+def vlos_along_horizontal_slit(
+    x, y0, PA_deg, inc_deg, vrot_func, vsys=0.0, tilt_sign=+1
+):
     """
     Compute vlos along a horizontal slit at fixed y=y0.
     This is useful for comparing with observational slit spectroscopy.
     """
     y = np.full_like(x, y0, dtype=float)  # Create horizontal line at y=y0
-    vlos, R, xp, yp = vlos_map(x, y, PA_deg, inc_deg, vrot_func, vsys=vsys, tilt_sign=tilt_sign)
+    vlos, R, xp, yp = vlos_map(
+        x, y, PA_deg, inc_deg, vrot_func, vsys=vsys, tilt_sign=tilt_sign
+    )
     return vlos, R, xp, yp
+
 
 def disk_outline_sky(PA_deg, inc_deg, R_disk, n=240):
     """
@@ -141,22 +157,25 @@ def disk_outline_sky(PA_deg, inc_deg, R_disk, n=240):
     th = np.linspace(0.0, 2.0 * np.pi, n)
     xd = R_disk * np.cos(th)
     yd = R_disk * np.sin(th)
-    
+
     # Step 2: Project to sky plane (x'y' coordinates)
     inc = np.deg2rad(inc_deg)
     cosi = np.clip(np.cos(inc), 1e-3, 1.0)
     xp = xd  # Major axis unchanged
     yp = yd * cosi  # Minor axis compressed by cos(inc)
-    
+
     # Step 3: Apply position angle rotation to get sky coordinates
     x, y = xpyp_to_sky(xp, yp, PA_deg)
     return x, y
 
-def rotation_arrow_on_ellipse(PA_deg, inc_deg, R_disk, handedness="right", theta0=0.0, frac=0.16):
+
+def rotation_arrow_on_ellipse(
+    PA_deg, inc_deg, R_disk, handedness="right", theta0=0.0, frac=0.16
+):
     """
     Compute a short arrow on the disk outline to indicate rotation direction.
     This arrow shows which way the disk is rotating (clockwise or counter-clockwise).
-    
+
     Parameters:
     - handedness: "right" (CCW) or "left" (CW) as viewed from above disk
     - theta0: azimuthal angle where arrow is placed (in disk plane)
@@ -173,7 +192,7 @@ def rotation_arrow_on_ellipse(PA_deg, inc_deg, R_disk, handedness="right", theta
     # Tangent to circle at angle theta: (-sin(theta), cos(theta)) for CCW
     tx = -np.sin(theta0)
     ty = np.cos(theta0)
-    
+
     # Step 3: Adjust direction based on handedness
     hand = str(handedness).lower()
     hand_sign = -1.0 if hand == "right" else 1.0  # "right"->CCW, so flip
@@ -187,7 +206,7 @@ def rotation_arrow_on_ellipse(PA_deg, inc_deg, R_disk, handedness="right", theta
     typ = ty * cosi
     x0, y0 = xpyp_to_sky(xp, yp, PA_deg)  # Arrow starting point
     dx, dy = xpyp_to_sky(txp, typ, PA_deg)  # Direction vector
-    
+
     # Step 5: Normalize direction and apply arrow length
     dnorm = np.hypot(dx, dy)
     if dnorm > 0:
@@ -198,11 +217,21 @@ def rotation_arrow_on_ellipse(PA_deg, inc_deg, R_disk, handedness="right", theta
     y1 = y0 + dy * length
     return (x0, y0), (x1, y1)
 
-def trailing_spiral_xy(PA_deg, inc_deg, R_disk, handedness="right", pitch_deg=20.0, turns=1.3, npts=400, theta_offset=0.0):
+
+def trailing_spiral_xy(
+    PA_deg,
+    inc_deg,
+    R_disk,
+    handedness="right",
+    pitch_deg=20.0,
+    turns=1.3,
+    npts=400,
+    theta_offset=0.0,
+):
     """
     Generate a trailing logarithmic spiral in sky coordinates.
     Spiral arms in galaxies typically trail behind the direction of rotation.
-    
+
     Parameters:
     - pitch_deg: pitch angle - controls how tightly the spiral is wound
     - turns: number of spiral turns (in units of 2π)
@@ -213,26 +242,28 @@ def trailing_spiral_xy(PA_deg, inc_deg, R_disk, handedness="right", pitch_deg=20
     cosi = np.clip(np.cos(inc), 1e-3, 1.0)
     pitch = np.deg2rad(pitch_deg)
     b = np.tan(pitch)  # Logarithmic spiral growth rate
-    
+
     # Step 2: Determine spiral winding direction
     hand = str(handedness).lower()
     # For trailing arms: opposite to rotation ("right"->CCW becomes CW spiral)
     rot_sign = 1.0 if hand == "right" else -1.0
-    
+
     # Step 3: Generate spiral in parametric form (logarithmic spiral)
     # Parametric form: r = R_disk * exp(b*theta)
     theta_grow = np.linspace(0.0, 2.0 * np.pi * turns, npts)  # Angle parameter
     theta = rot_sign * theta_grow + theta_offset  # Apply rotation and offset
-    
+
     # Step 4: Calculate radius growth (from center to R_disk)
     denom = np.exp(b) - 1.0
-    s = (np.exp(b * theta_grow / (2.0 * np.pi * turns)) - 1.0) / denom  # Normalized [0,1]
+    s = (
+        np.exp(b * theta_grow / (2.0 * np.pi * turns)) - 1.0
+    ) / denom  # Normalized [0,1]
     r = R_disk * np.clip(s, 0.0, 1.0)  # Scale to disk radius
-    
+
     # Step 5: Convert to Cartesian coordinates
     xd = r * np.cos(theta)
     yd = r * np.sin(theta)
-    
+
     # Step 6: Project to sky coordinates
     xp = xd
     yp = yd * cosi  # Apply inclination foreshortening
@@ -247,15 +278,16 @@ def trailing_spiral_xy(PA_deg, inc_deg, R_disk, handedness="right", pitch_deg=20
 # 1. Which parts of the disk are "near" vs "far" from the observer
 # 2. The direction of angular momentum (disk normal vector)
 
+
 def disk_normal_vector(PA_deg, inc_deg, tilt_sign=+1):
     """
     Return a unit disk normal vector n in sky coords (x east, y north, z toward observer).
     The disk normal indicates the angular momentum direction.
-    
+
     Construction:
       - Start with face-on disk: n0 = (0, 0, 1) pointing toward observer
       - Rotate around the major axis by the inclination angle
-    
+
     tilt_sign: Flips which side is nearer to observer (changes sign of y-component)
     This is used only for visualization; actual LOS direction is always +z.
     """
@@ -272,9 +304,11 @@ def disk_normal_vector(PA_deg, inc_deg, tilt_sign=+1):
     n0 = np.array([0.0, 0.0, 1.0])  # Face-on: pointing toward observer
     k = u_major  # Rotation axis
     # Rodrigues formula: n = n0*cos(θ) + (k×n0)*sin(θ) + k(k·n0)(1-cos(θ))
-    n = (n0 * np.cos(inc)
-         + np.cross(k, n0) * np.sin(inc)
-         + k * np.dot(k, n0) * (1.0 - np.cos(inc)))
+    n = (
+        n0 * np.cos(inc)
+        + np.cross(k, n0) * np.sin(inc)
+        + k * np.dot(k, n0) * (1.0 - np.cos(inc))
+    )
 
     # Step 3: Apply tilt_sign to flip near/far convention if needed
     # Minor axis direction (perpendicular to major in sky plane)
@@ -289,11 +323,12 @@ def disk_normal_vector(PA_deg, inc_deg, tilt_sign=+1):
     n = n / np.linalg.norm(n)
     return n
 
+
 def add_near_far_patches(ax, ellipse_xy, PA_deg, tilt_sign=+1, alpha=0.12):
     """
     Shade the near and far halves of the disk with different opacity.
     This helps visualize which parts of the disk are closer/farther from observer.
-    
+
     Method: Split the ellipse along the major axis and shade each half differently.
     "near" side: lighter shading (white)
     "far" side: darker shading (black)
@@ -327,10 +362,10 @@ def add_near_far_patches(ax, ellipse_xy, PA_deg, tilt_sign=+1, alpha=0.12):
             fb = np.dot(B, normal)  # Signed distance of B to the dividing line
             if not keep_positive:
                 fa, fb = -fa, -fb
-            
+
             Ain = fa >= 0  # Is A inside the half-plane?
             Bin = fb >= 0  # Is B inside the half-plane?
-            
+
             if Ain and Bin:
                 # Both inside: keep B
                 out.append(B)
@@ -347,20 +382,24 @@ def add_near_far_patches(ax, ellipse_xy, PA_deg, tilt_sign=+1, alpha=0.12):
 
     # Step 4: Clip ellipse into near and far halves
     normal = u_minor * tilt_sign  # Dividing line: along major axis
-    near_poly = clip_halfplane(poly.copy(), normal, keep_positive=True)   # +y' side
-    far_poly = clip_halfplane(poly.copy(), normal, keep_positive=False)   # -y' side
+    near_poly = clip_halfplane(poly.copy(), normal, keep_positive=True)  # +y' side
+    far_poly = clip_halfplane(poly.copy(), normal, keep_positive=False)  # -y' side
 
     # Step 5: Create and add shaded patches
-    near_patch = Polygon(near_poly, closed=True, facecolor="white", edgecolor="none", alpha=alpha)
-    far_patch = Polygon(far_poly, closed=True, facecolor="black", edgecolor="none", alpha=alpha)
-    ax.add_patch(far_patch)   # Add far patch first (background)
+    near_patch = Polygon(
+        near_poly, closed=True, facecolor="white", edgecolor="none", alpha=alpha
+    )
+    far_patch = Polygon(
+        far_poly, closed=True, facecolor="black", edgecolor="none", alpha=alpha
+    )
+    ax.add_patch(far_patch)  # Add far patch first (background)
     ax.add_patch(near_patch)  # Add near patch on top (foreground)
 
     # Step 6: Add text labels for "near" and "far" regions
     rmax = np.max(np.hypot(ellipse_xy[:, 0], ellipse_xy[:, 1]))
     label_r = 0.65 * rmax  # Place labels at 65% of disk radius
-    near_pos = (u_minor * tilt_sign) * label_r   # Near label at +y' side
-    far_pos = -(u_minor * tilt_sign) * label_r   # Far label at -y' side
+    near_pos = (u_minor * tilt_sign) * label_r  # Near label at +y' side
+    far_pos = -(u_minor * tilt_sign) * label_r  # Far label at -y' side
     near_label = ax.text(near_pos[0], near_pos[1], "near", ha="center", va="center")
     far_label = ax.text(far_pos[0], far_pos[1], "far", ha="center", va="center")
     return [near_patch, far_patch, near_label, far_label]
@@ -373,33 +412,34 @@ def add_near_far_patches(ax, ellipse_xy, PA_deg, tilt_sign=+1, alpha=0.12):
 # It shows how the observed velocity field changes as the disk inclination varies.
 # The animation displays three different rotation curve models side-by-side.
 
+
 def animate_vlos_with_maps(
-    PA_deg=45.0,                    # Position angle of disk major axis (deg from north to east)
-    y0_sky=2.0,                     # Y-position of observation slit in sky coordinates
-    x_extent=25.0,                  # Extent of viewing area in x-direction (kpc)
-    y_extent=25.0,                  # Extent of viewing area in y-direction (kpc)
-    nx_map=250,                      # Number of grid points in x for velocity map
-    ny_map=250,                      # Number of grid points in y for velocity map
-    nx_slit=300,                     # Number of sample points along slit
-    inc_min=5.0,                     # Minimum inclination angle (degrees)
-    inc_max=85.0,                    # Maximum inclination angle (degrees)
-    nframes=100,                     # Number of animation frames
-    vsys=0.0,                        # Systemic velocity (km/s)
-    disk_radius=20.0,                # Radius of disk (kpc)
-    handedness="right",              # Rotation direction: "right"(CCW) or "left"(CW)
-    n_spirals=2,                     # Number of spiral arms
-    spiral_pitch_deg=20.0,           # Pitch angle of spiral arms (degrees)
-    spiral_turns=1.3,                # Number of spiral turns
-    fps=20,                          # Frames per second for output video
-    save_path=None,                  # Path to save output: "demo.mp4" or "demo.gif"
- ):
+    PA_deg=45.0,  # Position angle of disk major axis (deg from north to east)
+    y0_sky=2.0,  # Y-position of observation slit in sky coordinates
+    x_extent=25.0,  # Extent of viewing area in x-direction (kpc)
+    y_extent=25.0,  # Extent of viewing area in y-direction (kpc)
+    nx_map=250,  # Number of grid points in x for velocity map
+    ny_map=250,  # Number of grid points in y for velocity map
+    nx_slit=300,  # Number of sample points along slit
+    inc_min=5.0,  # Minimum inclination angle (degrees)
+    inc_max=85.0,  # Maximum inclination angle (degrees)
+    nframes=100,  # Number of animation frames
+    vsys=0.0,  # Systemic velocity (km/s)
+    disk_radius=20.0,  # Radius of disk (kpc)
+    handedness="right",  # Rotation direction: "right"(CCW) or "left"(CW)
+    n_spirals=2,  # Number of spiral arms
+    spiral_pitch_deg=20.0,  # Pitch angle of spiral arms (degrees)
+    spiral_turns=1.3,  # Number of spiral turns
+    fps=20,  # Frames per second for output video
+    save_path=None,  # Path to save output: "demo.mp4" or "demo.gif"
+):
     # SETUP: Create coordinate grids and define models
     # ===============================================
-    
+
     # Step 1: Create 2D grid for velocity maps
-    xs = np.linspace(-x_extent, x_extent, nx_map)      # X-axis points
-    ys = np.linspace(-y_extent, y_extent, ny_map)      # Y-axis points
-    X, Y = np.meshgrid(xs, ys)                          # 2D mesh grid
+    xs = np.linspace(-x_extent, x_extent, nx_map)  # X-axis points
+    ys = np.linspace(-y_extent, y_extent, ny_map)  # Y-axis points
+    X, Y = np.meshgrid(xs, ys)  # 2D mesh grid
 
     # Step 2: Create 1D array for slit observation
     x_slit = np.linspace(-x_extent, x_extent, nx_slit)  # Slit extends in x-direction
@@ -414,7 +454,7 @@ def animate_vlos_with_maps(
 
     # FIGURE SETUP: Create subplot layout
     # ====================================
-    
+
     # Step 4: Create figure with 2 rows × 3 columns layout
     # Top row: slit velocity plots
     # Bottom row: 2D velocity maps
@@ -422,8 +462,8 @@ def animate_vlos_with_maps(
     gs = fig.add_gridspec(2, 3, height_ratios=[1.0, 1.1], wspace=0.28, hspace=0.25)
 
     # Step 5: Create axes for each subplot
-    axes = [fig.add_subplot(gs[0, i]) for i in range(3)]          # Top row: 1D slit data
-    map_axes = [fig.add_subplot(gs[1, i]) for i in range(3)]      # Bottom row: 2D maps
+    axes = [fig.add_subplot(gs[0, i]) for i in range(3)]  # Top row: 1D slit data
+    map_axes = [fig.add_subplot(gs[1, i]) for i in range(3)]  # Bottom row: 2D maps
 
     # Step 6: Configure the 1D slit observation plots (top row)
     curve_lines = []
@@ -432,27 +472,29 @@ def animate_vlos_with_maps(
         ax.set_xlabel("x along slit (+east)")  # X-axis: position along slit
         ax.axhline(0.0, linestyle="--", linewidth=1)  # Reference line at zero velocity
         ax.grid(True, alpha=0.3)  # Add grid for readability
-        ln, = ax.plot([], [], linewidth=2)  # Create empty line to be updated
+        (ln,) = ax.plot([], [], linewidth=2)  # Create empty line to be updated
         curve_lines.append(ln)  # Store line for animation updates
     axes[0].set_ylabel(r"$v_{\rm los}$ (km/s)")  # Velocity label on leftmost plot
 
     # Step 7: Set up color mapping for velocity maps
     extent = (-x_extent, x_extent, -y_extent, y_extent)  # Map extent in sky coords
-    cmap = plt.get_cmap("bwr").copy()  # Blue-White-Red colormap: blue=negative, red=positive
+    cmap = plt.get_cmap(
+        "bwr"
+    ).copy()  # Blue-White-Red colormap: blue=negative, red=positive
     cmap.set_bad(color="none")  # Make NaN values transparent (outside disk)
 
     # Step 8: Initialize lists to store all animated elements
-    map_ims = []              # 2D velocity map images
-    map_cbs = []              # Colorbars
-    slit_lines = []           # Horizontal slit lines on maps
-    maj_lines = []            # Major axis reference lines
-    min_lines = []            # Minor axis reference lines
-    disk_outlines = []        # Disk boundary ellipses
+    map_ims = []  # 2D velocity map images
+    map_cbs = []  # Colorbars
+    slit_lines = []  # Horizontal slit lines on maps
+    maj_lines = []  # Major axis reference lines
+    min_lines = []  # Minor axis reference lines
+    disk_outlines = []  # Disk boundary ellipses
     near_far_artists_list = []  # Near/far shading patches and labels
-    ang_arrows = []           # Angular momentum arrows
-    ang_labels = []           # Angular momentum labels
-    rot_arrows = []           # Rotation direction arrows on disk edge
-    spiral_lines_list = []    # Spiral arm lines
+    ang_arrows = []  # Angular momentum arrows
+    ang_labels = []  # Angular momentum labels
+    rot_arrows = []  # Rotation direction arrows on disk edge
+    spiral_lines_list = []  # Spiral arm lines
 
     # Step 9: Pre-compute geometric quantities
     PA = np.deg2rad(PA_deg)  # Position angle in radians
@@ -473,20 +515,36 @@ def animate_vlos_with_maps(
         cb.set_label(r"$v_{\rm los}$ (km/s)")
 
         # Reference lines on map
-        slit_line, = ax_map.plot([ -x_extent, x_extent ], [ y0_sky, y0_sky ], linewidth=2)  # Slit position
-        maj_line, = ax_map.plot([-L*u_major[0], L*u_major[0]], [-L*u_major[1], L*u_major[1]], linestyle="--", linewidth=1)  # Major axis
-        min_line, = ax_map.plot([-L*u_minor[0], L*u_minor[0]], [-L*u_minor[1], L*u_minor[1]], linestyle=":", linewidth=1)  # Minor axis
-        disk_outline, = ax_map.plot([], [], color="k", linewidth=1.2)  # Disk edge (ellipse)
+        (slit_line,) = ax_map.plot(
+            [-x_extent, x_extent], [y0_sky, y0_sky], linewidth=2
+        )  # Slit position
+        (maj_line,) = ax_map.plot(
+            [-L * u_major[0], L * u_major[0]],
+            [-L * u_major[1], L * u_major[1]],
+            linestyle="--",
+            linewidth=1,
+        )  # Major axis
+        (min_line,) = ax_map.plot(
+            [-L * u_minor[0], L * u_minor[0]],
+            [-L * u_minor[1], L * u_minor[1]],
+            linestyle=":",
+            linewidth=1,
+        )  # Minor axis
+        (disk_outline,) = ax_map.plot(
+            [], [], color="k", linewidth=1.2
+        )  # Disk edge (ellipse)
 
         # Initialize animation elements
         near_far_artists = []  # Will hold patches and labels for near/far shading
         ang_arrow = None  # Angular momentum direction arrow
-        ang_label = ax_map.text(0.0, 0.0, "", ha="left", va="bottom")  # Label for L vector
+        ang_label = ax_map.text(
+            0.0, 0.0, "", ha="left", va="bottom"
+        )  # Label for L vector
 
         rot_arrow = None  # Rotation direction arrow on disk edge
         spiral_lines = []  # Spiral arm lines
         for _ in range(n_spirals):
-            ln, = ax_map.plot([], [], color="k", linewidth=1.0, alpha=0.6)
+            (ln,) = ax_map.plot([], [], color="k", linewidth=1.0, alpha=0.6)
             spiral_lines.append(ln)
 
         # Store references for animation updates
@@ -503,7 +561,9 @@ def animate_vlos_with_maps(
         spiral_lines_list.append(spiral_lines)
 
     # Step 11: Create info text for bottom of figure
-    info_text = fig.text(0.5, 0.02, "", ha="center")  # Will display animation parameters
+    info_text = fig.text(
+        0.5, 0.02, "", ha="center"
+    )  # Will display animation parameters
 
     # Step 12: Generate inclination angles for animation frames
     incs = np.linspace(inc_min, inc_max, nframes)  # Angle sequence to animate through
@@ -518,7 +578,7 @@ def animate_vlos_with_maps(
 
     # ANIMATION HELPER FUNCTIONS
     # ===========================
-    
+
     def refresh_near_far(ax_map, idx, tilt_sign, ellipse_xy):
         """
         Remove old near/far patches and create new ones at the current inclination.
@@ -551,7 +611,16 @@ def animate_vlos_with_maps(
             for ln in spirals:
                 ln.set_data([], [])  # Clear spiral arms
         # Return all artists that need updating
-        artists = curve_lines + map_ims + slit_lines + maj_lines + min_lines + disk_outlines + ang_labels + [info_text]
+        artists = (
+            curve_lines
+            + map_ims
+            + slit_lines
+            + maj_lines
+            + min_lines
+            + disk_outlines
+            + ang_labels
+            + [info_text]
+        )
         return artists
 
     def update(frame):
@@ -561,13 +630,13 @@ def animate_vlos_with_maps(
         """
         # Step 1: Get inclination angle for this frame
         inc_deg = float(incs[frame])
-        
+
         # Step 2: Determine sign conventions based on inclination
         # tilt_sign determines which side of disk is "near"
         tilt_sign = +1 if inc_deg >= 0 else -1
         # arrow_sign flips direction of angular momentum arrow for visualization
         arrow_sign = -1 if inc_deg >= 0 else 1
-        
+
         # Step 3: Apply handedness to rotation direction
         hand = str(handedness).lower()
         # hand_sign applies user's chosen rotation direction to model
@@ -579,7 +648,13 @@ def animate_vlos_with_maps(
             vrot_eff = lambda R, f=vrot_func: hand_sign * f(R)
             # Compute vlos along the horizontal slit
             vlos1d, _, _, _ = vlos_along_horizontal_slit(
-                x_slit, y0_sky, PA_deg, inc_deg, vrot_eff, vsys=vsys, tilt_sign=tilt_sign
+                x_slit,
+                y0_sky,
+                PA_deg,
+                inc_deg,
+                vrot_eff,
+                vsys=vsys,
+                tilt_sign=tilt_sign,
             )
             ln.set_data(x_slit, vlos1d)  # Update line plot
 
@@ -587,7 +662,9 @@ def animate_vlos_with_maps(
         for idx, (ax_map, (name, vrot_func)) in enumerate(zip(map_axes, models)):
             # Compute 2D velocity map for this model and inclination
             vrot_eff = lambda R, f=vrot_func: hand_sign * f(R)  # Apply handedness
-            v2d, R2d, _, _ = vlos_map(X, Y, PA_deg, inc_deg, vrot_eff, vsys=vsys, tilt_sign=tilt_sign)
+            v2d, R2d, _, _ = vlos_map(
+                X, Y, PA_deg, inc_deg, vrot_eff, vsys=vsys, tilt_sign=tilt_sign
+            )
             # Mask out regions outside the disk
             v2d = np.where(R2d <= disk_radius, v2d, np.nan)
             map_ims[idx].set_data(v2d)  # Update velocity map image
@@ -596,7 +673,7 @@ def animate_vlos_with_maps(
             xe, ye = disk_outline_sky(PA_deg, inc_deg, disk_radius)
             disk_outlines[idx].set_data(xe, ye)
             ellipse_xy = np.column_stack([xe, ye])
-            
+
             # Update near/far shading based on current inclination
             refresh_near_far(ax_map, idx, tilt_sign, ellipse_xy)
 
@@ -611,7 +688,10 @@ def animate_vlos_with_maps(
             if ang_arrows[idx] is not None and ang_arrows[idx].axes is ax_map:
                 ang_arrows[idx].remove()
             ang_arrows[idx] = ax_map.arrow(
-                0.0, 0.0, dx, dy,
+                0.0,
+                0.0,
+                dx,
+                dy,
                 width=0.0,
                 length_includes_head=True,
                 head_width=0.9,
@@ -622,14 +702,23 @@ def animate_vlos_with_maps(
 
             # Update rotation direction arrow on disk edge
             (x0, y0), (x1, y1) = rotation_arrow_on_ellipse(
-                PA_deg, inc_deg, disk_radius, handedness=handedness, theta0=np.deg2rad(40.0), frac=0.18
+                PA_deg,
+                inc_deg,
+                disk_radius,
+                handedness=handedness,
+                theta0=np.deg2rad(40.0),
+                frac=0.18,
             )
             # Remove old arrow and create new one
             if rot_arrows[idx] is not None and rot_arrows[idx].axes is ax_map:
                 rot_arrows[idx].remove()
             rot_arrows[idx] = FancyArrowPatch(
-                (x0, y0), (x1, y1),
-                arrowstyle="->", mutation_scale=12, linewidth=1.2, color="k"
+                (x0, y0),
+                (x1, y1),
+                arrowstyle="->",
+                mutation_scale=12,
+                linewidth=1.2,
+                color="k",
             )
             ax_map.add_patch(rot_arrows[idx])
 
@@ -637,8 +726,13 @@ def animate_vlos_with_maps(
             for k, ln in enumerate(spiral_lines_list[idx]):
                 phase = 2.0 * np.pi * k / max(n_spirals, 1)  # Offset multiple arms
                 xs, ys = trailing_spiral_xy(
-                    PA_deg, inc_deg, disk_radius, handedness=handedness,
-                    pitch_deg=spiral_pitch_deg, turns=spiral_turns, theta_offset=phase
+                    PA_deg,
+                    inc_deg,
+                    disk_radius,
+                    handedness=handedness,
+                    pitch_deg=spiral_pitch_deg,
+                    turns=spiral_turns,
+                    theta_offset=phase,
                 )
                 ln.set_data(xs, ys)  # Update spiral line
 
@@ -648,17 +742,28 @@ def animate_vlos_with_maps(
         )
 
         # Step 7: Return all modified artists for animation update
-        artists = curve_lines + map_ims + slit_lines + maj_lines + min_lines + disk_outlines + ang_arrows + ang_labels + rot_arrows + [info_text]
+        artists = (
+            curve_lines
+            + map_ims
+            + slit_lines
+            + maj_lines
+            + min_lines
+            + disk_outlines
+            + ang_arrows
+            + ang_labels
+            + rot_arrows
+            + [info_text]
+        )
         for spirals in spiral_lines_list:
             artists += spirals
         return artists
 
     # CREATE AND RUN ANIMATION
     # ========================
-    
+
     # Step 8: Create animation object
     anim = FuncAnimation(fig, update, frames=nframes, init_func=init, blit=False)
-    
+
     # Step 9: Adjust layout to make room for info text
     plt.tight_layout(rect=[0, 0.05, 1, 0.96])
 
@@ -688,21 +793,21 @@ if __name__ == "__main__":
     #            to +85° (near edge-on, disk tilted opposite way)
     # Handedness: "left" = clockwise motion (from above)
     animate_vlos_with_maps(
-        PA_deg=155.0,           # Major axis orientation
-        y0_sky=2.0,             # Observation slit at y = +2 kpc (north of center)
-        x_extent=25.0,          # Map extends ±25 kpc in x
-        y_extent=25.0,          # Map extends ±25 kpc in y
-        inc_min=-85.0,          # Start at high inclination (one direction)
-        inc_max=85.0,           # End at high inclination (opposite direction)
-        nframes=100,            # 100 frames creates smooth animation
-        disk_radius=20.0,       # Disk has 20 kpc radius
-        handedness="left",      # Rotation direction (left=CW viewed from above)
-        n_spirals=2,            # Draw 2 spiral arms
+        PA_deg=155.0,  # Major axis orientation
+        y0_sky=2.0,  # Observation slit at y = +2 kpc (north of center)
+        x_extent=25.0,  # Map extends ±25 kpc in x
+        y_extent=25.0,  # Map extends ±25 kpc in y
+        inc_min=-85.0,  # Start at high inclination (one direction)
+        inc_max=85.0,  # End at high inclination (opposite direction)
+        nframes=100,  # 100 frames creates smooth animation
+        disk_radius=20.0,  # Disk has 20 kpc radius
+        handedness="left",  # Rotation direction (left=CW viewed from above)
+        n_spirals=2,  # Draw 2 spiral arms
         spiral_pitch_deg=18.0,  # Spiral pitch angle
-        spiral_turns=1.4,       # Spiral spans 1.4 rotations
+        spiral_turns=1.4,  # Spiral spans 1.4 rotations
         save_path="demo_left.gif",  # Save output as animated GIF
     )
-    
+
     # ALTERNATIVE EXAMPLE (commented out):
     # Uncomment to run this configuration instead (right-handed/CCW rotation)
     # animate_vlos_with_maps(
